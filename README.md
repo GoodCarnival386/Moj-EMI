@@ -6,6 +6,13 @@ layouts, recipe text sizing, and JEI preview compatibility.
 
 NeoForge 1.21.1 EMI build using Mojang mappings and Java 21. The mod ID is `emi`; install this instead of, not alongside, other EMI builds.
 
+## Why Moj-EMI?
+
+The original EMI uses Yarn mappings. This fork refactors the code to use
+Mojang's official mappings (Mojmap), so contributors can start adapting the
+JEI integration sooner when a major JEI update changes its API. The "Moj" in
+Moj-EMI comes from Mojmap.
+
 JEI is included as a local runtime dependency from the BlameJared Maven repository:
 
 ```gradle
