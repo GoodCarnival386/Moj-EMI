@@ -1,0 +1,86 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+def snapshotVersion = new Date().format('yyyyMMdd-HHmmss', TimeZone.getTimeZone('UTC'))
+
+version = providers.gradleProperty('releaseBuild').orElse('false').get() == 'true' ? mod_version : snapshotVersion
+group = mod_group_id
+
+base {
+    archivesName = mod_name
+}
+
+tasks.named('jar') {
+    from('LICENSE') { into 'META-INF' }
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        emi {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+tasks.named('runServer') {
+    standardInput = System.in
+}
+
+repositories {
+    maven {
+        name = 'JediSth'
+        url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'mezz.jei'
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    localRuntime("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
+    compileOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
+}
+
+tasks.withType(ProcessResources).configureEach {
+    exclude 'emi-xplat-refmap.json', 'emi.accesswidener'
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : project.version.toString(),
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}

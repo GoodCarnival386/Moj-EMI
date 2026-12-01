@@ -1,0 +1,58 @@
+name: PR checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: sh ./gradlew build --stacktrace
+
+  server:
+    name: Dedicated server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Start server and verify clean shutdown
+        shell: bash
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          printf 'server-ip=127.0.0.1\n' > run/server.properties
+          mkfifo "$RUNNER_TEMP/server-console"
+          exec 3<>"$RUNNER_TEMP/server-console"
+          sh ./gradlew runServer --console=plain --stacktrace <&3 &
+          pid=$!
+          until grep -Eq 'Done \([^)]+\)! For help, type "help"' run/logs/latest.log 2>/dev/null; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo 'Server exited before reaching readiness.' >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          echo stop >&3
+          wait "$pid"
+          grep -F 'Stopping server' run/logs/latest.log
