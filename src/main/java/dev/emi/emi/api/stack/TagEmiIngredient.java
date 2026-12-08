@@ -79,7 +79,7 @@ public class TagEmiIngredient implements EmiIngredient {
 
 	@Override
 	public EmiIngredient copy() {
-		EmiIngredient stack = new TagEmiIngredient(tagKey, amount);
+		EmiIngredient stack = new TagEmiIngredient(tagKey, stacks, amount);
 		stack.setChance(chance);
 		return stack;
 	}

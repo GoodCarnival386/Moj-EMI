@@ -6,11 +6,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet.Named;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -35,7 +37,7 @@ public class EmiTagKey<T> {
 	}
 
 	public void recalculate() {
-		cached = stream().toList();
+		cached = List.of();
 	}
 
 	public TagKey<T> raw() {
@@ -51,28 +53,26 @@ public class EmiTagKey<T> {
 	}
 
 	public Registry<T> registry() {
-		Minecraft client = Minecraft.getInstance();
-		return client.level.registryAccess().registry(raw.registry()).orElse(null);
+		return (Registry<T>) BuiltInRegistries.REGISTRY.get(raw.registry().location());
 	}
 
 	public Stream<T> stream() {
 		Registry<T> registry = registry();
-		Optional<Named<T>> opt = registry.getTag(raw);
-		if (opt.isEmpty()) {
+		if (registry == null) {
 			return Stream.of();
-		} else {
-			if (registry == EmiPort.getFluidRegistry()) {
-				return opt.get().stream().filter(o -> {
-					Fluid f = (Fluid) o.value();
-					return f.isSource(f.defaultFluidState());
-				}).map(Holder::value);
-			}
-			return opt.get().stream().map(Holder::value);
 		}
+		Stream<T> values = StreamSupport.stream(registry.getTagOrEmpty(raw).spliterator(), false).map(Holder::value);
+		if (registry == EmiPort.getFluidRegistry()) {
+			return values.filter(value -> {
+				Fluid fluid = (Fluid) value;
+				return fluid.isSource(fluid.defaultFluidState());
+			});
+		}
+		return values;
 	}
 
 	public List<T> getList() {
-		return cached;
+		return stream().toList();
 	}
 
 	public Set<T> getSet() {

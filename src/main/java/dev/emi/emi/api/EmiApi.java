@@ -135,7 +135,16 @@ public class EmiApi {
 			for (EmiRecipe recipe : getRecipeManager().getRecipes(VanillaPlugin.TAG)) {
 				if (recipe instanceof EmiTagRecipe tr && tr.key.equals(tag.key)) {
 					setPages(Map.of(VanillaPlugin.TAG, List.of(recipe)), stack);
-					break;
+					return;
+				}
+			}
+			if (!stack.isEmpty()) {
+				// Imported tag pages can include tags omitted or consolidated by EMI.
+				for (EmiRecipe recipe : getRecipeManager().getRecipesByInput(stack.getEmiStacks().get(0))) {
+					if (recipe instanceof EmiTagRecipe tr && tr.key.equals(tag.key)) {
+						setPages(Map.of(recipe.getCategory(), List.of(recipe)), stack);
+						return;
+					}
 				}
 			}
 		} else if (stack instanceof ListEmiIngredient list) {

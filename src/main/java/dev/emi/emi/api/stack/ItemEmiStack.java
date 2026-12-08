@@ -39,6 +39,7 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 
 	private final Item item;
 	private final DataComponentPatch componentChanges;
+	private final ItemStack itemStack;
 
 	private boolean unbatchable;
 
@@ -54,11 +55,12 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 		this.item = item;
 		this.componentChanges = components;
 		this.amount = amount;
+		this.itemStack = new ItemStack(EmiPort.getItemRegistry().wrapAsHolder(item), (int) amount, components);
 	}
 
 	@Override
 	public ItemStack getItemStack() {
-		return new ItemStack(EmiPort.getItemRegistry().wrapAsHolder(this.item), (int) this.amount, componentChanges);
+		return itemStack.copy();
 	}
 
 	@Override
@@ -105,7 +107,7 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 	@Override
 	public void render(GuiGraphics draw, int x, int y, float delta, int flags) {
 		EmiDrawContext context = EmiDrawContext.wrap(draw);
-		ItemStack stack = getItemStack();
+		ItemStack stack = itemStack;
 		if ((flags & RENDER_ICON) != 0) {
 			Lighting.setupFor3DItems();
 			draw.renderFakeItem(stack, x, y);
@@ -125,14 +127,14 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 	
 	@Override
 	public boolean isSideLit() {
-		return client.getItemRenderer().getModel(getItemStack(), null, null, 0).usesBlockLight();
+		return client.getItemRenderer().getModel(itemStack, null, null, 0).usesBlockLight();
 	}
 	
 	@Override
 	public boolean isUnbatchable() {
-		ItemStack stack = getItemStack();
+		ItemStack stack = itemStack;
 		return unbatchable || stack.hasFoil() || stack.isDamaged() || !EmiAgnos.canBatch(stack)
-			|| client.getItemRenderer().getModel(getItemStack(), null, null, 0).isCustomRenderer();
+			|| client.getItemRenderer().getModel(stack, null, null, 0).isCustomRenderer();
 	}
 	
 	@Override
@@ -143,7 +145,7 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 	@Override
 	public void renderForBatch(MultiBufferSource vcp, GuiGraphics draw, int x, int y, int z, float delta) {
 		EmiDrawContext context = EmiDrawContext.wrap(draw);
-		ItemStack stack = getItemStack();
+		ItemStack stack = itemStack;
 		ItemRenderer ir = client.getItemRenderer();
 		BakedModel model = ir.getModel(stack, null, null, 0);
 		context.push();

@@ -17,12 +17,25 @@ import dev.emi.emi.api.stack.TagEmiIngredient;
 public class EmiTagRecipe extends EmiIngredientRecipe {
 	private final List<EmiStack> stacks;
 	private final EmiIngredient ingredient;
+	private final EmiRecipeCategory category;
+	private final ResourceLocation id;
 	public final TagKey<?> key;
 
 	public EmiTagRecipe(TagKey<?> key) {
-		this.key = key;
-		this.ingredient = new TagEmiIngredient(key, 1);
+		this(new TagEmiIngredient(key, 1), VanillaPlugin.TAG,
+			EmiPort.id("emi", "/tag/" + key.registry().location().getPath() + "/" + EmiUtil.subId(key.location())));
+	}
+
+	public EmiTagRecipe(TagKey<?> key, List<EmiStack> stacks, EmiRecipeCategory category, ResourceLocation id) {
+		this(new TagEmiIngredient(key, List.copyOf(stacks), 1), category, id);
+	}
+
+	private EmiTagRecipe(TagEmiIngredient ingredient, EmiRecipeCategory category, ResourceLocation id) {
+		this.key = ingredient.key;
+		this.ingredient = ingredient;
 		this.stacks = ingredient.getEmiStacks();
+		this.category = category;
+		this.id = id;
 	}
 
 	@Override
@@ -42,11 +55,11 @@ public class EmiTagRecipe extends EmiIngredientRecipe {
 
 	@Override
 	public EmiRecipeCategory getCategory() {
-		return VanillaPlugin.TAG;
+		return category;
 	}
 
 	@Override
 	public ResourceLocation getId() {
-		return EmiPort.id("emi", "/tag/" + key.registry().location().getPath() + "/" + EmiUtil.subId(key.location()));
+		return id;
 	}
 }

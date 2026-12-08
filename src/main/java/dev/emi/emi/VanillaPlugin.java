@@ -216,6 +216,7 @@ public class VanillaPlugin implements EmiPlugin {
 		registry.addIngredientSerializer(ListEmiIngredient.class, new ListEmiIngredientSerializer());
 
 		registry.addRegistryAdapter(EmiRegistryAdapter.simple(Item.class, EmiPort.getItemRegistry(), EmiStack::of));
+		registry.addRegistryAdapter(EmiRegistryAdapter.simple(Block.class, EmiPort.getBlockRegistry(), EmiStack::of));
 		registry.addRegistryAdapter(EmiRegistryAdapter.simple(Fluid.class, EmiPort.getFluidRegistry(), EmiStack::of));
 	}
 

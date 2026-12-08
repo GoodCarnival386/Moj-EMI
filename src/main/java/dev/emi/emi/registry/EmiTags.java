@@ -36,20 +36,36 @@ public class EmiTags {
 	public static final Map<TagKey<?>, ResourceLocation> MODELED_TAGS = Maps.newHashMap();
 	private static final Map<Set<?>, List<EmiTagKey<?>>> CACHED_TAGS = Maps.newHashMap();
 	private static final Map<EmiTagKey<?>, List<?>> TAG_VALUES = Maps.newHashMap();
+	private static final Map<EmiTagKey<?>, List<EmiStack>> EMI_VALUES = Maps.newHashMap();
 	private static final Map<ResourceLocation, List<EmiTagKey<?>>> SORTED_TAGS = Maps.newHashMap();
 	public static final List<EmiTagKey<?>> TAGS = Lists.newArrayList();
 	public static TagExclusions exclusions = new TagExclusions();
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static <T> List<EmiStack> getValues(EmiTagKey<T> key) {
-		if (TAG_VALUES.containsKey(key)) {
-			EmiRegistryAdapter adapter = ADAPTERS_BY_REGISTRY.get(key.registry());
-			if (adapter != null) {
-				List<T> values = (List<T>) TAG_VALUES.getOrDefault(key, List.of());
-				return values.stream().map(t -> adapter.of(t, EmiPort.emptyExtraData(), 1)).toList();
-			}
+		List<EmiStack> cached = EMI_VALUES.get(key);
+		if (cached != null) {
+			return cached;
 		}
-		return List.of();
+		List<T> values = (List<T>) TAG_VALUES.get(key);
+		if (values == null) {
+			values = key.getList();
+		}
+		if (values.isEmpty()) {
+			return List.of();
+		}
+		EmiRegistryAdapter adapter = ADAPTERS_BY_REGISTRY.get(key.registry());
+		if (adapter == null) {
+			return List.of();
+		}
+		List<EmiStack> stacks = values.stream()
+			.map(value -> (EmiStack) adapter.of(value, EmiPort.emptyExtraData(), 1))
+			.filter(stack -> !stack.isEmpty())
+			.toList();
+		if (!stacks.isEmpty()) {
+			EMI_VALUES.put(key, stacks);
+		}
+		return stacks;
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
@@ -176,6 +192,7 @@ public class EmiTags {
 		TAGS.clear();
 		SORTED_TAGS.clear();
 		TAG_VALUES.clear();
+		EMI_VALUES.clear();
 		CACHED_TAGS.clear();
 		for (Registry<?> registry : ADAPTERS_BY_REGISTRY.keySet()) {
 			reloadTags(registry);

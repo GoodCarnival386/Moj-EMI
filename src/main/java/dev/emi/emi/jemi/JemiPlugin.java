@@ -4,6 +4,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import dev.emi.emi.EmiPort;
+import dev.emi.emi.EmiUtil;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.EmiCraftingRecipe;
@@ -28,6 +29,7 @@ import dev.emi.emi.jemi.runtime.JemiIngredientFilter;
 import dev.emi.emi.jemi.runtime.JemiIngredientListOverlay;
 import dev.emi.emi.jemi.runtime.JemiRecipesGui;
 import dev.emi.emi.platform.EmiAgnos;
+import dev.emi.emi.recipe.EmiTagRecipe;
 import dev.emi.emi.registry.EmiPluginContainer;
 import dev.emi.emi.registry.EmiRecipeFiller;
 import dev.emi.emi.registry.EmiRecipes;
@@ -61,7 +63,9 @@ import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
+import mezz.jei.library.plugins.jei.tags.ITagInfoRecipe;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
@@ -241,6 +245,12 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 
                for (Object r : runtime.getRecipeManager().createRecipeLookup(type).includeHidden().get().toList()) {
                   try {
+                     if (id.getNamespace().equals("minecraft")
+                           && (id.getPath().equals("tag_recipes/item") || id.getPath().equals("tag_recipes/block"))) {
+                        if (addTagRecipe(registry, category, r)) {
+                           continue;
+                        }
+                     }
                      registry.addRecipe(new JemiRecipe<>(category, (IRecipeCategory<Object>)c, r));
                   } catch (Throwable t) {
                      EmiLog.error("Exception thrown adding adding JEI recipe", t);
@@ -251,6 +261,28 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
             EmiLog.error("Exception thrown adding adding JEI recipes", t);
          }
       }
+   }
+
+   private static boolean addTagRecipe(EmiRegistry registry, EmiRecipeCategory category, Object recipe) {
+      if (!(recipe instanceof ITagInfoRecipe tagRecipe)) {
+         return false;
+      }
+      var tag = tagRecipe.getTag();
+      if (!tag.isFor(Registries.ITEM) && !tag.isFor(Registries.BLOCK)) {
+         return false;
+      }
+
+      // JEI positions its render-only slots in a scroll grid. Use its resolved members
+      // directly so EMI does not render those slots at their shared default position.
+      List<EmiStack> stacks = tagRecipe.getTypedIngredients().stream()
+         .map(JemiUtil::getStack)
+         .filter(stack -> !stack.isEmpty())
+         .toList();
+      if (!stacks.isEmpty()) {
+         ResourceLocation id = EmiPort.id("jei", "/" + category.getId().getPath() + "/" + EmiUtil.subId(tag.location()));
+         registry.addRecipe(new EmiTagRecipe(tag, stacks, category, id));
+      }
+      return true;
    }
 
    private void addInfoRecipes(EmiRegistry registry, IRecipeCategory<IJeiIngredientInfoRecipe> category) {
