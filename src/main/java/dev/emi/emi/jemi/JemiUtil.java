@@ -3,8 +3,10 @@ package dev.emi.emi.jemi;
 import com.google.common.collect.Sets;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.stack.EmiRegistryAdapter;
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.platform.EmiAgnos;
+import dev.emi.emi.registry.EmiTags;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -12,10 +14,10 @@ import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.helpers.IPlatformFluidHelper;
 import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.IIngredientTypeWithSubtypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IIngredientManager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
@@ -59,18 +61,19 @@ public class JemiUtil {
          return EmiStack.EMPTY;
       }
 
-      // JEI plugins may expose a registered item or fluid through a custom ingredient type.
-      // Use EMI's canonical stack when the ingredient helper identifies that same registry entry.
-      var id = helper.getResourceLocation(ingredient);
-      if (id != null) {
-         Item item = EmiPort.getItemRegistry().get(id);
-         if (item != null && EmiPort.getItemRegistry().getKey(item).equals(id)) {
-            return EmiStack.of(item);
-         }
-
-         Fluid fluid = EmiPort.getFluidRegistry().get(id);
-         if (fluid != null && EmiPort.getFluidRegistry().getKey(fluid).equals(id)) {
-            return EmiStack.of(fluid);
+      // IDs can be shared across registries (e.g. a chemical and its liquid form).
+      // Only reuse a native stack when an adapter recognizes the actual base object.
+      // Keep JEI subtypes in their original representation rather than dropping their data.
+      if (type instanceof IIngredientTypeWithSubtypes subtypeType && !JemiPlugin.hasSubtype.test(subtypeType, ingredient)) {
+         Object base = subtypeType.getBase(ingredient);
+         if (base != null) {
+            EmiRegistryAdapter adapter = EmiTags.ADAPTERS_BY_CLASS.get(base.getClass());
+            if (adapter != null) {
+               EmiStack stack = adapter.of(base, EmiPort.emptyExtraData(), 1);
+               if (!stack.isEmpty()) {
+                  return stack;
+               }
+            }
          }
       }
 

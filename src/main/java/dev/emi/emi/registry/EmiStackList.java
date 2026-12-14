@@ -238,6 +238,8 @@ public class EmiStackList {
 				}
 			}
 		}
+		// Plugins and index data can add stacks after reload() has deduplicated the base index.
+		Set<EmiStack> addedStacks = new ObjectOpenCustomHashSet<>(new StrictHashStrategy());
 		stacks = stacks.stream().filter(stack -> {
 			String name = "Unknown";
 			String id = "unknown";
@@ -256,7 +258,7 @@ public class EmiStackList {
 				EmiLog.error("Hiding stack " + name + " with id " + id + " from index due to throwing errors", t);
 				return false;
 			}
-		}).toList();
+		}).filter(addedStacks::add).toList();
 		for (int i = 0; i < stacks.size(); i++) {
 			EmiStack stack = stacks.get(i);
 			strictIndices.put(stack, i);
