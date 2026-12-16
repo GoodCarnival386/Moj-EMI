@@ -16,6 +16,7 @@ import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.IIngredientTypeWithSubtypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.runtime.IIngredientManager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -61,14 +62,24 @@ public class JemiUtil {
          return EmiStack.EMPTY;
       }
 
-      // IDs can be shared across registries (e.g. a chemical and its liquid form).
-      // Only reuse a native stack when an adapter recognizes the actual base object.
-      // Keep JEI subtypes in their original representation rather than dropping their data.
-      if (type instanceof IIngredientTypeWithSubtypes subtypeType && !JemiPlugin.hasSubtype.test(subtypeType, ingredient)) {
-         Object base = subtypeType.getBase(ingredient);
-         if (base != null) {
-            EmiRegistryAdapter adapter = EmiTags.ADAPTERS_BY_CLASS.get(base.getClass());
-            if (adapter != null) {
+      Object base = null;
+      Object uid = null;
+      if (type instanceof IIngredientTypeWithSubtypes subtypeType) {
+         // Keep subtype-specific ingredients in their original representation.
+         if (JemiPlugin.hasSubtype.test(subtypeType, ingredient)) {
+            return new JemiStack<>((IIngredientType<Object>)type, helper, im.getIngredientRenderer((IIngredientType<Object>)type), ingredient);
+         }
+         base = subtypeType.getBase(ingredient);
+      } else {
+         // A non-subtype ingredient's JEI UID is its canonical identity. It may itself
+         // be a registry object, as with Mekanism's ChemicalStack -> Chemical mapping.
+         uid = helper.getUid(ingredient, UidContext.Recipe);
+         base = uid;
+      }
+      if (base != null) {
+         EmiRegistryAdapter adapter = EmiTags.ADAPTERS_BY_CLASS.get(base.getClass());
+         if (adapter != null) {
+            if (adapter.getRegistry().getKey(base) != null && (uid == null || uid == base)) {
                EmiStack stack = adapter.of(base, EmiPort.emptyExtraData(), 1);
                if (!stack.isEmpty()) {
                   return stack;
